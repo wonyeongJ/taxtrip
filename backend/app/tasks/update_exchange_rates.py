@@ -9,6 +9,13 @@ from supabase import Client, create_client
 from app.settings import get_settings
 
 
+CURRENCY_UNITS = {
+    "JPY": 100,
+    "VND": 100,
+    "IDR": 100,
+}
+
+
 def fetch_rates(
     *,
     api_url: str,
@@ -28,7 +35,8 @@ def fetch_rates(
         res.raise_for_status()
         data = res.json()
 
-    rates = data.get("rates", {})
+    # Handle different possible response structures
+    rates = data.get("rates") or data.get("data") or {}
     out: dict[str, float] = {}
     for code, value in rates.items():
         try:
@@ -40,17 +48,24 @@ def fetch_rates(
 
 def upsert_rates(supabase: Client, rates: dict[str, float], *, source: str) -> None:
     now = datetime.now(timezone.utc).isoformat()
-    rows = [
-        {
+    rows = []
+    for code, rate in rates.items():
+        if rate <= 0:
+            continue
+
+        # Normalize JPY, VND, IDR etc. to per-1-unit if they come in as 100-unit rates
+        # (Common in Korean financial APIs)
+        unit = CURRENCY_UNITS.get(code.upper(), 1)
+        normalized_rate = rate / unit
+
+        rows.append({
             "base_currency": "KRW",
-            "target_currency": code,
-            "rate": rate,
+            "target_currency": code.upper(),
+            "rate": normalized_rate,
             "fetched_at": now,
             "source": source,
-        }
-        for code, rate in rates.items()
-        if rate > 0
-    ]
+        })
+
     if not rows:
         return
     supabase.table("exchange_rates").insert(rows).execute()
@@ -63,8 +78,13 @@ def run() -> None:
     if not settings.exchange_rate_api_url:
         raise RuntimeError("EXCHANGE_RATE_API_URL is required")
 
-    # Keep this list short to control API quota.
-    symbols = ["USD", "EUR", "JPY", "CNY", "GBP"]
+    # Major tourist destinations for South Koreans
+    symbols = [
+        "USD", "EUR", "JPY", "CNY", "GBP",
+        "HKD", "TWD", "THB", "PHP", "VND",
+        "IDR", "SGD", "AUD", "CAD", "CHF",
+        "NZD", "INR", "MYR", "MNT", "MOP"
+    ]
     rates = fetch_rates(
         api_url=settings.exchange_rate_api_url,
         api_key=settings.exchange_rate_api_key,
