@@ -108,7 +108,9 @@ def fetch_tax_rates(
 
 def upsert_tax_rates(supabase: Client, rates: dict[str, float]) -> None:
     """과세환율 데이터 DB에 저장 (주간 단위)"""
-    now = datetime.now(timezone.utc)
+    # 한국 시간대 (UTC+9) 적용
+    kst = timezone(timedelta(hours=9))
+    now = datetime.now(kst)
     current_date = now.date()
     
     # 다음 주 일요일까지 유효하도록 종료일 설정

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Iterable
 
 import httpx
@@ -47,7 +47,9 @@ def fetch_rates(
 
 
 def upsert_rates(supabase: Client, rates: dict[str, float], *, source: str) -> None:
-    now = datetime.now(timezone.utc).isoformat()
+    # 한국 시간대 (UTC+9) 적용
+    kst = timezone(timedelta(hours=9))
+    now = datetime.now(kst).isoformat()
     rows = []
     for code, rate in rates.items():
         if rate <= 0:
@@ -58,17 +60,26 @@ def upsert_rates(supabase: Client, rates: dict[str, float], *, source: str) -> N
         unit = CURRENCY_UNITS.get(code.upper(), 1)
         normalized_rate = rate / unit
 
+        # Calculate end_date (next Sunday)
+        current_date = datetime.now(kst).date()
+        days_until_sunday = (6 - current_date.weekday()) % 7
+        if days_until_sunday == 0:
+            days_until_sunday = 7
+        end_date = current_date + timedelta(days=days_until_sunday)
+        
         rows.append({
             "base_currency": "KRW",
             "target_currency": code.upper(),
             "rate": normalized_rate,
             "fetched_at": now,
+            "effective_date": now.split('T')[0],  # Add effective_date
+            "end_date": end_date.isoformat(),  # Add end_date
             "source": source,
         })
 
     if not rows:
         return
-    supabase.table("exchange_rates").insert(rows).execute()
+    supabase.table("tax_exchange_rates").insert(rows).execute()
 
 
 def run() -> None:

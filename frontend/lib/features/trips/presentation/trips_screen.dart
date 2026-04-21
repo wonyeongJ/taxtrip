@@ -38,7 +38,11 @@ class _TripsScreenState extends State<TripsScreen> {
 
   static const _weekdayLabels = ['일', '월', '화', '수', '목', '금', '토'];
 
-  static const _currencyUnits = {'JPY': 100, 'VND': 100, 'IDR': 100};
+  static const _currencyUnits = {
+    'JPY': 100, // 100 JPY unit
+    'VND': 100, // 100 VND unit (likely)
+    'IDR': 100, // 100 IDR unit (likely)
+  };
 
   Color _weekdayHeaderColor(int index, BuildContext context) {
     if (index == 0) return Colors.red.shade600;
@@ -1564,9 +1568,19 @@ class _TripSummarySheet extends StatelessWidget {
                               1;
                           // Simple string formatting to avoid NumberFormat issues
                           final displayAvg = avgRate * unit;
-                          final displayNow = nowRate * unit;
+                          // For display, use the rate directly as stored in DB
+                          final displayNow = nowRate;
 
-                          final diffPct = ((nowRate - avgRate) / avgRate) * 100;
+                          // For percentage calculation, use display rates for consistent units
+                          final dbUnit =
+                              _TripsScreenState._currencyUnits[currency
+                                  .toUpperCase()] ??
+                              1;
+                          final displayAvgRate = avgRate * dbUnit;
+
+                          final diffPct =
+                              ((displayNow - displayAvgRate) / displayAvgRate) *
+                              100;
                           final sign = diffPct >= 0 ? '+' : '';
                           return ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 300),

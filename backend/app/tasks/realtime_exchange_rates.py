@@ -139,7 +139,12 @@ def run() -> None:
 
     try:
         # Fetch exchange rates from Korea Export-Import Bank
-        data = fetch_exchange_rates(settings.korea_eximbank_api_url, settings.korea_eximbank_api_key)
+        data = fetch_realtime_rates(
+            api_url=settings.korea_eximbank_api_url,
+            api_key=settings.korea_eximbank_api_key,
+            base_currency="KRW",
+            symbols=[]
+        )
         
         if data:
             # Store in database
