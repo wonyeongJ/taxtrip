@@ -1,4 +1,4 @@
-﻿import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/purchase_record.dart';
 
@@ -40,6 +40,10 @@ class PurchasesRepository {
     required String category,
     DateTime? purchaseDate,
     String? memo,
+    bool isTaxFree = false,
+    double? taxFreeAmount,
+    bool isCustomsTarget = true,
+    String? subCategory,
   }) async {
     final cur = localCurrency.toUpperCase().trim();
     final cur3 = cur.length >= 3 ? cur.substring(0, 3) : cur;
@@ -53,7 +57,11 @@ class PurchasesRepository {
       'local_currency': cur3,
       'local_amount': localAmount,
       'category': category,
+      'is_tax_free': isTaxFree,
+      'is_customs_target': isCustomsTarget,
       if (memo != null && memo.isNotEmpty) 'memo': memo,
+      if (taxFreeAmount != null) 'tax_free_amount': taxFreeAmount,
+      if (subCategory != null) 'sub_category': subCategory,
     };
 
     if (purchaseDate != null) {

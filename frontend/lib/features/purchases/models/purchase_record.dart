@@ -8,6 +8,10 @@ class PurchaseRecord {
     required this.category,
     this.purchaseDate,
     this.memo,
+    this.isTaxFree = false,
+    this.taxFreeAmount,
+    this.isCustomsTarget = true,
+    this.subCategory,
   });
 
   final String id;
@@ -18,6 +22,10 @@ class PurchaseRecord {
   final String category;
   final DateTime? purchaseDate;
   final String? memo;
+  final bool isTaxFree;
+  final double? taxFreeAmount;
+  final bool isCustomsTarget;
+  final String? subCategory;
 
   factory PurchaseRecord.fromRow(Map<String, dynamic> row) {
     return PurchaseRecord(
@@ -31,6 +39,12 @@ class PurchaseRecord {
           ? DateTime.parse(row['purchase_date'] as String)
           : null,
       memo: row['memo'] as String?,
+      isTaxFree: (row['is_tax_free'] as bool?) ?? false,
+      taxFreeAmount: row['tax_free_amount'] != null
+          ? (row['tax_free_amount'] as num).toDouble()
+          : null,
+      isCustomsTarget: (row['is_customs_target'] as bool?) ?? true,
+      subCategory: row['sub_category'] as String?,
     );
   }
 }

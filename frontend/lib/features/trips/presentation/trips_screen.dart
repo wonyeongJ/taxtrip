@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
+import 'package:fl_chart/fl_chart.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:postgrest/postgrest.dart';
 
@@ -44,10 +46,13 @@ class _TripsScreenState extends State<TripsScreen> {
     'IDR': 100, // 100 IDR unit (likely)
   };
 
+  static const _coral = Color(0xFFFF6B6B);
+  static const _skyBlue = Color(0xFF4EC9E1);
+
   Color _weekdayHeaderColor(int index, BuildContext context) {
-    if (index == 0) return Colors.red.shade600;
-    if (index == 6) return Colors.blue.shade600;
-    return Theme.of(context).colorScheme.onSurface;
+    if (index == 0) return _coral;
+    if (index == 6) return _skyBlue;
+    return const Color(0xFF555555);
   }
 
   @override
@@ -66,6 +71,7 @@ class _TripsScreenState extends State<TripsScreen> {
       trips.map((e) => e.id).toList(),
     );
     final currencies = <String>{
+      'USD',
       ...purchases.map((e) => e.localCurrency.toUpperCase()),
       ...exchanges.map((e) => e.foreignCurrency.toUpperCase()),
     };
@@ -102,15 +108,15 @@ class _TripsScreenState extends State<TripsScreen> {
   }
 
   Color _tripColor(String tripId) {
-    final colors = [
-      Colors.indigo,
-      Colors.blue,
-      Colors.teal,
-      Colors.green,
-      Colors.orange,
-      Colors.deepOrange,
-      Colors.purple,
-      Colors.brown,
+    const colors = [
+      Color(0xFFFF6B6B), // 산호
+      Color(0xFF4EC9E1), // 하늘
+      Color(0xFF43C6AC), // 민트
+      Color(0xFFFFAB5E), // 오렌지
+      Color(0xFFB57BEA), // 라벤더
+      Color(0xFFFFC85E), // 황금
+      Color(0xFF6EC6FF), // 소다
+      Color(0xFFFF8FAB), // 핑크
     ];
     final index = tripId.hashCode.abs() % colors.length;
     return colors[index];
@@ -191,13 +197,13 @@ class _TripsScreenState extends State<TripsScreen> {
     if (created == true) _reload();
   }
 
-  Future<void> _openTripSummarySheet(_CalendarData data) async {
+  Future<void> _openTripAnalysisDashboard(_CalendarData data) async {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder:
-          (ctx) => _TripSummarySheet(
+          (ctx) => _TripAnalysisDashboard(
             data: data,
             krwForPurchase:
                 (p) => _purchaseKrw(
@@ -332,7 +338,7 @@ class _TripsScreenState extends State<TripsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      DateFormat('yyyy년 M월 d일 (E)', 'ko').format(day),
+                      DateFormat('yyyy년 M월 d일(E)', 'ko').format(day),
                       style: Theme.of(ctx).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 14),
@@ -371,18 +377,134 @@ class _TripsScreenState extends State<TripsScreen> {
                       const Text('해당 날짜 지출이 없습니다.')
                     else
                       ...dayPurchases.map((p) {
-                        final tripName = tripById[p.tripId]?.name ?? '여행 미확인';
+                        final tripName = tripById[p.tripId]?.name ?? '여행 미확정';
                         final krw = _purchaseKrw(
                           purchase: p,
                           exchanges: exchanges,
                           latestRates: latestRates,
                         );
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Text(
-                            '• [$tripName] ${p.itemName}  ${money.format(p.localAmount)} ${p.localCurrency}'
-                            '${krw == null ? '' : '  (약 ${money.format(krw)} KRW)'}'
-                            ' (${p.category})',
+
+                        final hasRefund = p.isTaxFree;
+                        final refundText =
+                            p.taxFreeAmount != null
+                                ? '${money.format(p.taxFreeAmount)} ${p.localCurrency}'
+                                : '약 8% 추정';
+
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFEEEEEE)),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.03),
+                                blurRadius: 4,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      p.itemName,
+                                      style: GoogleFonts.notoSansKr(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 15,
+                                        color: const Color(0xFF333333),
+                                      ),
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF0F0F0),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      '[$tripName]',
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        color: Color(0xFF888888),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  Text(
+                                    '${money.format(p.localAmount)} ${p.localCurrency}',
+                                    style: GoogleFonts.notoSansKr(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 16,
+                                      color: const Color(0xFF4EC9E1),
+                                    ),
+                                  ),
+                                  if (krw != null) ...[
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      '(약 ${money.format(krw)} KRW)',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: Color(0xFFAAAAAA),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  _buildBadge(
+                                    label: p.category,
+                                    color: const Color(0xFFE3F2FD),
+                                    textColor: const Color(0xFF1976D2),
+                                    icon: _getCategoryIcon(p.category),
+                                  ),
+                                  if (p.category == '쇼핑' &&
+                                      p.subCategory != null)
+                                    _buildBadge(
+                                      label: p.subCategory!,
+                                      color: const Color(0xFFFFF3E0),
+                                      textColor: const Color(0xFFE65100),
+                                    ),
+                                  if (hasRefund)
+                                    _buildBadge(
+                                      label: 'Tax-Free ($refundText)',
+                                      color: const Color(0xFFE0F7FA),
+                                      textColor: const Color(0xFF006064),
+                                    ),
+                                  if (p.isCustomsTarget)
+                                    _buildBadge(
+                                      label: '관세 계산 대상',
+                                      color: const Color(0xFFFFEBEE),
+                                      textColor: const Color(0xFFC62828),
+                                    )
+                                  else
+                                    _buildBadge(
+                                      label: '국내 미반입(면세)',
+                                      color: const Color(0xFFF5F5F5),
+                                      textColor: const Color(0xFF757575),
+                                    ),
+                                ],
+                              ),
+                            ],
                           ),
                         );
                       }),
@@ -411,43 +533,102 @@ class _TripsScreenState extends State<TripsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.appBarTitle),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('📍  '),
+            Text(
+              widget.appBarTitle,
+              style: GoogleFonts.notoSansKr(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
         actions: widget.appBarActions,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFFFF9A6C), Color(0xFFFF6B6B)],
+            ),
+          ),
+        ),
       ),
       drawer: FutureBuilder<_CalendarData>(
         future: _future,
         builder: (context, snapshot) {
           final data = snapshot.data ?? const _CalendarData();
           return Drawer(
-            child: SafeArea(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                children: [
-                  const ListTile(title: Text('메뉴')),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.calendar_month),
-                    title: const Text('캘린더'),
-                    onTap: () => Navigator.pop(context),
+            child: Column(
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(20, 56, 20, 20),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFFFF9A6C), Color(0xFFFF6B6B)],
+                    ),
                   ),
-                  ListTile(
-                    leading: const Icon(Icons.currency_exchange),
-                    title: const Text('환전 등록'),
-                    onTap: () async {
-                      Navigator.pop(context);
-                      await _openExchangeRegisterSheet(data.trips);
-                    },
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.flight_takeoff_rounded,
+                        color: Colors.white,
+                        size: 32,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'TaxTrip',
+                        style: GoogleFonts.notoSansKr(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        '해외여행 소비 가계부',
+                        style: GoogleFonts.notoSansKr(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
                   ),
-                  ListTile(
-                    leading: const Icon(Icons.summarize_outlined),
-                    title: const Text('여행 요약'),
-                    onTap: () async {
-                      Navigator.pop(context);
-                      await _openTripSummarySheet(data);
-                    },
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    children: [
+                      _DrawerTile(
+                        icon: Icons.calendar_month_rounded,
+                        label: '캘린더',
+                        onTap: () => Navigator.pop(context),
+                      ),
+                      _DrawerTile(
+                        icon: Icons.currency_exchange_rounded,
+                        label: '환전 등록',
+                        onTap: () async {
+                          Navigator.pop(context);
+                          await _openExchangeRegisterSheet(data.trips);
+                        },
+                      ),
+                      _DrawerTile(
+                        icon: Icons.bar_chart_rounded,
+                        label: '여행 분석',
+                        onTap: () async {
+                          Navigator.pop(context);
+                          await _openTripAnalysisDashboard(data);
+                        },
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           );
         },
@@ -456,7 +637,9 @@ class _TripsScreenState extends State<TripsScreen> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(
+              child: CircularProgressIndicator(color: Color(0xFFFF6B6B)),
+            );
           }
           if (snapshot.hasError) {
             return Center(
@@ -484,34 +667,49 @@ class _TripsScreenState extends State<TripsScreen> {
 
           return Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  runSpacing: 8,
-                  spacing: 8,
+              // 필터 + 월 이동 카드
+              Container(
+                margin: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFFF6B6B).withOpacity(0.10),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: Theme.of(context).colorScheme.outlineVariant,
-                        ),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
+                    Expanded(
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<String>(
                           value: _tripFilter,
+                          isExpanded: true,
+                          icon: const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: Color(0xFFFF6B6B),
+                          ),
+                          style: GoogleFonts.notoSansKr(
+                            color: const Color(0xFF333333),
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                          ),
                           items: [
                             const DropdownMenuItem(
                               value: 'all',
-                              child: Text('전체 여행'),
+                              child: Text('📋  전체 여행'),
                             ),
                             ...data.trips.map(
                               (t) => DropdownMenuItem(
                                 value: t.id,
-                                child: Text(t.name),
+                                child: Text('📍  ${t.name}'),
                               ),
                             ),
                           ],
@@ -522,28 +720,66 @@ class _TripsScreenState extends State<TripsScreen> {
                         ),
                       ),
                     ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          onPressed: () => _changeMonth(-1),
-                          icon: const Icon(Icons.chevron_left),
-                        ),
-                        Text(
-                          DateFormat('yyyy년 M월', 'ko').format(_visibleMonth),
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        IconButton(
-                          onPressed: () => _changeMonth(1),
-                          icon: const Icon(Icons.chevron_right),
-                        ),
-                      ],
+                    const SizedBox(width: 8),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF0EE),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            onPressed: () => _changeMonth(-1),
+                            icon: const Icon(
+                              Icons.chevron_left_rounded,
+                              color: Color(0xFFFF6B6B),
+                            ),
+                            padding: const EdgeInsets.all(4),
+                            constraints: const BoxConstraints(),
+                          ),
+                          Text(
+                            DateFormat('yyyy년 M월', 'ko').format(_visibleMonth),
+                            style: GoogleFonts.notoSansKr(
+                              fontSize: compact ? 13 : 15,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFFFF6B6B),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => _changeMonth(1),
+                            icon: const Icon(
+                              Icons.chevron_right_rounded,
+                              color: Color(0xFFFF6B6B),
+                            ),
+                            padding: const EdgeInsets.all(4),
+                            constraints: const BoxConstraints(),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+
+              // 나의 직구 대시보드
+              _TaxLimitDashboard(
+                purchases: visiblePurchases,
+                latestRates: data.latestRates,
+                tripName:
+                    _tripFilter == 'all'
+                        ? '전체 여행'
+                        : (tripById[_tripFilter]?.name ?? ''),
+              ),
+
+              // 요일 헤더
+              Container(
+                margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 child: Row(
                   children:
                       _weekdayLabels
@@ -554,15 +790,13 @@ class _TripsScreenState extends State<TripsScreen> {
                               child: Text(
                                 entry.value,
                                 textAlign: TextAlign.center,
-                                style: Theme.of(
-                                  context,
-                                ).textTheme.labelLarge?.copyWith(
+                                style: GoogleFonts.notoSansKr(
                                   color: _weekdayHeaderColor(
                                     entry.key,
                                     context,
                                   ),
                                   fontWeight: FontWeight.w700,
-                                  fontSize: compact ? 12 : null,
+                                  fontSize: compact ? 12 : 13,
                                 ),
                               ),
                             ),
@@ -570,6 +804,8 @@ class _TripsScreenState extends State<TripsScreen> {
                           .toList(),
                 ),
               ),
+
+              // 캘린더 그리드
               Expanded(
                 child: _UnifiedCalendar(
                   month: _visibleMonth,
@@ -602,12 +838,62 @@ class _TripsScreenState extends State<TripsScreen> {
           final trips = snapshot.data?.trips ?? const <TravelTrip>[];
           return FloatingActionButton.extended(
             onPressed: () => _openCreateMenu(trips),
-            icon: const Icon(Icons.add),
-            label: const Text('등록'),
+            icon: const Icon(Icons.add_circle_outline_rounded),
+            label: Text(
+              '등록하기',
+              style: GoogleFonts.notoSansKr(fontWeight: FontWeight.w700),
+            ),
           );
         },
       ),
     );
+  }
+
+  Widget _buildBadge({
+    required String label,
+    required Color color,
+    required Color textColor,
+    String? icon,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Text(icon, style: const TextStyle(fontSize: 10)),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: GoogleFonts.notoSansKr(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: textColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _getCategoryIcon(String category) {
+    switch (category) {
+      case '쇼핑':
+        return '🛍';
+      case '식비':
+        return '🍽';
+      case '교통':
+        return '🚌';
+      case '숙박':
+        return '🏨';
+      default:
+        return '🧾';
+    }
   }
 }
 
@@ -689,33 +975,39 @@ class _UnifiedCalendar extends StatelessWidget {
             final dayPurchases =
                 purchaseByDate[day] ?? const <PurchaseRecord>[];
 
+            // ?? ? 諛곌꼍 ??????????????????????????????????
             Color? bg;
             if (!inMonth) {
-              bg = Theme.of(
-                context,
-              ).colorScheme.surfaceContainerHighest.withOpacity(0.3);
+              bg = const Color(0xFFF5F5F5);
             } else if (isSelected) {
-              bg = Theme.of(
-                context,
-              ).colorScheme.primaryContainer.withOpacity(0.45);
+              bg = const Color(0xFFFF6B6B).withOpacity(0.12);
+            } else if (isToday) {
+              bg = const Color(0xFFFFF0EE);
             } else if (d.weekday == DateTime.sunday) {
-              bg = Colors.red.withOpacity(0.08);
+              bg = const Color(0xFFFF6B6B).withOpacity(0.05);
             } else if (d.weekday == DateTime.saturday) {
-              bg = Colors.blue.withOpacity(0.08);
+              bg = const Color(0xFF4EC9E1).withOpacity(0.06);
+            } else {
+              bg = Colors.white;
             }
 
-            Color? dayColor;
+            // 날짜 숫자 색상
+            Color dayColor;
             if (!inMonth) {
-              dayColor = Theme.of(context).disabledColor;
+              dayColor = Colors.grey.shade400;
             } else if (d.weekday == DateTime.sunday) {
-              dayColor = Colors.red.shade600;
+              dayColor = const Color(0xFFFF6B6B);
             } else if (d.weekday == DateTime.saturday) {
-              dayColor = Colors.blue.shade600;
+              dayColor = const Color(0xFF4EC9E1);
+            } else {
+              dayColor = const Color(0xFF333333);
             }
 
             return InkWell(
               onTap: () => onDayTap(day),
-              child: Container(
+              borderRadius: BorderRadius.circular(10),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
                 padding: EdgeInsets.fromLTRB(
                   narrow ? 2 : 4,
                   3,
@@ -724,45 +1016,67 @@ class _UnifiedCalendar extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: bg,
-                  border: Border.all(
-                    color:
-                        isSelected || isToday
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(
-                              context,
-                            ).colorScheme.outlineVariant.withOpacity(0.55),
-                    width: isSelected || isToday ? 1.6 : 1,
-                  ),
+                  borderRadius: BorderRadius.circular(10),
+                  border:
+                      isSelected
+                          ? Border.all(color: const Color(0xFFFF6B6B), width: 2)
+                          : isToday
+                          ? Border.all(
+                            color: const Color(0xFFFF6B6B).withOpacity(0.5),
+                            width: 1.5,
+                          )
+                          : Border.all(color: Colors.grey.shade200, width: 0.5),
+                  boxShadow:
+                      isSelected
+                          ? [
+                            BoxShadow(
+                              color: const Color(0xFFFF6B6B).withOpacity(0.2),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ]
+                          : null,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Align(
-                      alignment: Alignment.topRight,
-                      child: Text(
-                        '${d.day}',
-                        style: TextStyle(
-                          fontSize: narrow ? 11 : 12,
-                          fontWeight:
-                              isToday ? FontWeight.w700 : FontWeight.w400,
-                          color: dayColor,
-                        ),
-                      ),
-                    ),
-                    if (isToday)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 2),
-                        child: Text(
-                          'TODAY',
-                          style: Theme.of(
-                            context,
-                          ).textTheme.labelSmall?.copyWith(
-                            color: Theme.of(context).colorScheme.primary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: narrow ? 9 : null,
+                    // 날짜 숫자 + TODAY 배지
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (isToday)
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: narrow ? 3 : 4,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFF6B6B),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              '${d.day}',
+                              style: TextStyle(
+                                fontSize: narrow ? 10 : 12,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          )
+                        else
+                          Text(
+                            '${d.day}',
+                            style: TextStyle(
+                              fontSize: narrow ? 11 : 12,
+                              fontWeight:
+                                  isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w400,
+                              color: dayColor,
+                            ),
                           ),
-                        ),
-                      ),
+                      ],
+                    ),
                     const SizedBox(height: 2),
                     ...dayTrips
                         .take(tripChipLimit)
@@ -799,11 +1113,11 @@ class _UnifiedCalendar extends StatelessWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.blue.shade700,
+                          color: const Color(0xFF4EC9E1),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          narrow ? p.itemName : '$tripName · ${p.itemName}',
+                          narrow ? p.itemName : '$tripName - ${p.itemName}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -815,12 +1129,12 @@ class _UnifiedCalendar extends StatelessWidget {
                     }),
                     if (dayTrips.length + dayPurchases.length >
                         tripChipLimit + purchaseChipLimit)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 2),
-                        child: Text(
-                          '+${dayTrips.length + dayPurchases.length - (tripChipLimit + purchaseChipLimit)}',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(fontSize: narrow ? 10 : null),
+                      Text(
+                        '+${dayTrips.length + dayPurchases.length - (tripChipLimit + purchaseChipLimit)}',
+                        style: TextStyle(
+                          fontSize: narrow ? 9 : 10,
+                          color: const Color(0xFFFF6B6B),
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                   ],
@@ -980,16 +1294,29 @@ class _AddPurchaseGlobalSheetState extends State<_AddPurchaseGlobalSheet> {
   final _item = TextEditingController();
   final _amount = TextEditingController();
   final _memo = TextEditingController();
+  final _taxFreeAmount = TextEditingController();
   final _repo = PurchasesRepository();
 
   late String _tripId;
   String _currency = 'USD';
   String _category = '쇼핑';
   late DateTime _purchaseDate;
+  bool _isTaxFree = false;
+  bool _isCustomsTarget = true;
+  String _subCategory = '일반잡화(15%)';
   bool _busy = false;
   String? _error;
 
   static const _categories = ['쇼핑', '식비', '교통', '숙박', '기타'];
+  static const _subCategories = [
+    '일반잡화(15%)',
+    '의류/신발(25%)',
+    '가방/시계(20%)',
+    '전자기기(10%)',
+    '화장품(20%)',
+    '도서(0%)',
+    '주류/담배/향수(별도면세)',
+  ];
 
   @override
   void initState() {
@@ -1007,6 +1334,7 @@ class _AddPurchaseGlobalSheetState extends State<_AddPurchaseGlobalSheet> {
     _item.dispose();
     _amount.dispose();
     _memo.dispose();
+    _taxFreeAmount.dispose();
     super.dispose();
   }
 
@@ -1045,6 +1373,10 @@ class _AddPurchaseGlobalSheetState extends State<_AddPurchaseGlobalSheet> {
       return;
     }
 
+    final taxFreeRaw = _taxFreeAmount.text.replaceAll(',', '').trim();
+    final taxFreeAmount =
+        taxFreeRaw.isEmpty ? null : double.tryParse(taxFreeRaw);
+
     try {
       await _repo.create(
         tripId: _tripId,
@@ -1054,6 +1386,10 @@ class _AddPurchaseGlobalSheetState extends State<_AddPurchaseGlobalSheet> {
         category: _category,
         purchaseDate: _purchaseDate,
         memo: _memo.text.trim().isEmpty ? null : _memo.text.trim(),
+        isTaxFree: _isTaxFree,
+        taxFreeAmount: taxFreeAmount,
+        isCustomsTarget: _isCustomsTarget,
+        subCategory: _category == '쇼핑' ? _subCategory : null,
       );
       if (mounted) Navigator.pop(context, true);
     } on PostgrestException catch (e) {
@@ -1155,7 +1491,7 @@ class _AddPurchaseGlobalSheetState extends State<_AddPurchaseGlobalSheet> {
             DropdownButtonFormField<String>(
               value: _category,
               decoration: const InputDecoration(
-                labelText: '카테고리',
+                labelText: '移댄뀒怨좊━',
                 border: OutlineInputBorder(),
               ),
               items:
@@ -1165,8 +1501,90 @@ class _AddPurchaseGlobalSheetState extends State<_AddPurchaseGlobalSheet> {
                             DropdownMenuItem<String>(value: c, child: Text(c)),
                       )
                       .toList(),
-              onChanged: (v) => setState(() => _category = v ?? '쇼핑'),
+              onChanged: (v) {
+                setState(() {
+                  _category = v ?? '쇼핑';
+                  if (_category == '식비' ||
+                      _category == '교통' ||
+                      _category == '숙박') {
+                    _isCustomsTarget = false;
+                  } else {
+                    _isCustomsTarget = true;
+                  }
+                });
+              },
             ),
+            if (_category == '쇼핑') ...[
+              const SizedBox(height: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    '세부 품목 (관세율 자동 계산)',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children:
+                        _AddPurchaseGlobalSheetState._subCategories
+                            .map(
+                              (sc) => ChoiceChip(
+                                label: Text(
+                                  sc,
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                                selected: _subCategory == sc,
+                                onSelected: (selected) {
+                                  if (selected)
+                                    setState(() => _subCategory = sc);
+                                },
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                              ),
+                            )
+                            .toList(),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 12),
+            SwitchListTile(
+              title: const Text('국내 반입 (면세 계산 대상)'),
+              subtitle: const Text('현지에서 소비한 식비/숙박비/교통비는 제외됩니다.'),
+              value: _isCustomsTarget,
+              onChanged: (v) => setState(() => _isCustomsTarget = v),
+              contentPadding: EdgeInsets.zero,
+            ),
+            const SizedBox(height: 4),
+            SwitchListTile(
+              title: const Text('택스프리(Tax-Free) 적용'),
+              subtitle: const Text('현지에서 면세 환급을 받을 예정이거나 이미 받은 항목입니다.'),
+              value: _isTaxFree,
+              onChanged: (v) => setState(() => _isTaxFree = v),
+              contentPadding: EdgeInsets.zero,
+            ),
+            if (_isTaxFree) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _taxFreeAmount,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: '환급 예상 금액 ($_currency)',
+                  border: const OutlineInputBorder(),
+                  helperText:
+                      '정확한 환급액을 모르시면 비워두세요.\n(미입력 시 통상 환급률 8%를 자동 추정 적용합니다)',
+                  helperMaxLines: 2,
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -1271,7 +1689,7 @@ class _AddExchangeSheetState extends State<_AddExchangeSheet> {
     }
     if (krwAmount == null || krwAmount < 0) {
       setState(() {
-        _error = '원화 금액을 숫자로 입력해 주세요.';
+        _error = '원화 금액은 숫자로 입력해 주세요.';
         _busy = false;
       });
       return;
@@ -1426,8 +1844,8 @@ class _AddExchangeSheetState extends State<_AddExchangeSheet> {
   }
 }
 
-class _TripSummarySheet extends StatelessWidget {
-  const _TripSummarySheet({
+class _TripAnalysisDashboard extends StatelessWidget {
+  const _TripAnalysisDashboard({
     required this.data,
     required this.krwForPurchase,
     this.latestRates,
@@ -1437,172 +1855,807 @@ class _TripSummarySheet extends StatelessWidget {
   final double? Function(PurchaseRecord) krwForPurchase;
   final Map<String, ExchangeRateSnapshot>? latestRates;
 
-  static String _getCountryName(String currency) {
-    final countryMap = {
-      'USD': '미국',
-      'JPY': '일본',
-      'EUR': '유럽',
-      'CNY': '중국',
-      'GBP': '영국',
-      'THB': '태국',
-      'VND': '베트남',
-      'SGD': '싱가포르',
-    };
-    return countryMap[currency] ?? currency;
-  }
+  static const List<Color> _chartPalette = [
+    Color(0xFFFF6B6B),
+    Color(0xFFFFA94D),
+    Color(0xFFFFD43B),
+    Color(0xFF69DB7C),
+    Color(0xFF4DABF7),
+    Color(0xFF748FFC),
+    Color(0xFFF783AC),
+    Color(0xFF63E6BE),
+  ];
+
+  static const List<Color> _lineGradient = [
+    Color(0xFFFF6B6B),
+    Color(0xFFFF922B),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final money = NumberFormat('#,##0.00', 'en_US');
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+    final sortedTrips = [...data.trips]..sort((a, b) {
+      final byEnd = b.endDate.compareTo(a.endDate);
+      if (byEnd != 0) return byEnd;
+      return b.startDate.compareTo(a.startDate);
+    });
+
+    if (sortedTrips.isEmpty) {
+      return const SafeArea(
+        child: Padding(
+          padding: EdgeInsets.all(20),
+          child: Text('분석할 여행 데이터가 없습니다.'),
+        ),
+      );
+    }
+
+    String selectedTripId = sortedTrips.first.id;
+
+    return StatefulBuilder(
+      builder: (context, setLocalState) {
+        final selectedTrip = sortedTrips.firstWhere(
+          (t) => t.id == selectedTripId,
+          orElse: () => sortedTrips.first,
+        );
+        final tripPurchases =
+            data.purchases.where((p) => p.tripId == selectedTrip.id).toList();
+        final tripExchanges =
+            data.exchanges.where((e) => e.tripId == selectedTrip.id).toList();
+        final metrics = _buildMetrics(
+          trip: selectedTrip,
+          purchases: tripPurchases,
+          exchanges: tripExchanges,
+        );
+
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '여행 분석 대시보드',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '최신 여행이 기본으로 선택돼요. 필요하면 여행을 바꿔서 확인하세요.',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: Colors.black54),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: selectedTripId,
+                  decoration: const InputDecoration(
+                    labelText: '분석 여행 선택',
+                    border: OutlineInputBorder(),
+                  ),
+                  items:
+                      sortedTrips
+                          .map(
+                            (t) => DropdownMenuItem<String>(
+                              value: t.id,
+                              child: Text(
+                                '${t.name} (${DateFormat('yyyy.MM.dd').format(t.startDate)} - ${DateFormat('yyyy.MM.dd').format(t.endDate)})',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setLocalState(() => selectedTripId = v);
+                  },
+                ),
+                const SizedBox(height: 14),
+                _buildTripDashboard(context, selectedTrip, metrics),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  _TripMetrics _buildMetrics({
+    required TravelTrip trip,
+    required List<PurchaseRecord> purchases,
+    required List<ExchangeRecord> exchanges,
+  }) {
+    final categoryKrw = <String, double>{};
+    final categoryForeignByCategory = <String, Map<String, double>>{};
+    final exchangedForeign = <String, double>{};
+    final spentForeign = <String, double>{};
+    final taxFreeSavingsForeign = <String, double>{};
+    final exchangeComparisons = <_ExchangeComparison>[];
+    final dailyKrw = <DateTime, double>{};
+    final dailyForeign = <DateTime, Map<String, double>>{};
+    final totalExchangedKrw = exchanges.fold<double>(
+      0,
+      (acc, e) => acc + e.krwAmount,
+    );
+
+    final totalKrw = purchases.fold<double>(0, (acc, p) {
+      final krw = krwForPurchase(p) ?? 0;
+      if (krw > 0) {
+        final category = p.category.trim().isEmpty ? '기타' : p.category.trim();
+        categoryKrw[category] = (categoryKrw[category] ?? 0) + krw;
+        final currency = p.localCurrency.toUpperCase();
+        final categoryForeign = categoryForeignByCategory.putIfAbsent(
+          category,
+          () => <String, double>{},
+        );
+        categoryForeign[currency] =
+            (categoryForeign[currency] ?? 0) + p.localAmount;
+
+        final rawDate = p.purchaseDate ?? trip.startDate;
+        final date = DateTime(rawDate.year, rawDate.month, rawDate.day);
+        dailyKrw[date] = (dailyKrw[date] ?? 0) + krw;
+        final dailyForeignMap = dailyForeign.putIfAbsent(
+          date,
+          () => <String, double>{},
+        );
+        dailyForeignMap[currency] =
+            (dailyForeignMap[currency] ?? 0) + p.localAmount;
+      }
+      return acc + krw;
+    });
+
+    for (final e in exchanges) {
+      exchangedForeign[e.foreignCurrency] =
+          (exchangedForeign[e.foreignCurrency] ?? 0) + e.foreignAmount;
+    }
+    for (final p in purchases) {
+      final currency = p.localCurrency.toUpperCase();
+      spentForeign[currency] = (spentForeign[currency] ?? 0) + p.localAmount;
+    }
+
+    double remainKrwEstimate = 0;
+    final remainByCurrency = <String, double>{};
+    for (final entry in exchangedForeign.entries) {
+      final currency = entry.key.toUpperCase();
+      final remain = entry.value - (spentForeign[currency] ?? 0);
+      remainByCurrency[currency] = remain;
+      final nowRate = data.latestRates[currency]?.rate;
+      if (nowRate != null) {
+        remainKrwEstimate += remain * nowRate;
+      }
+
+      final exForCurrency =
+          exchanges
+              .where((x) => x.foreignCurrency.toUpperCase() == currency)
+              .toList();
+      final sumKrw = exForCurrency.fold<double>(0, (a, b) => a + b.krwAmount);
+      final sumForeign = exForCurrency.fold<double>(
+        0,
+        (a, b) => a + b.foreignAmount,
+      );
+      final avgRate = sumForeign > 0 ? sumKrw / sumForeign : null;
+      if (avgRate == null) continue;
+
+      final nowRateRaw = data.latestRates[currency]?.rate;
+      if (nowRateRaw == null) continue;
+      final unit = _TripsScreenState._currencyUnits[currency] ?? 1;
+      final avgDisplay = avgRate * unit;
+      final nowDisplay = nowRateRaw * unit;
+      final pct =
+          avgDisplay == 0
+              ? 0.0
+              : ((nowDisplay - avgDisplay) / avgDisplay) * 100;
+
+      exchangeComparisons.add(
+        _ExchangeComparison(
+          currency: currency,
+          avgRateDisplay: avgDisplay,
+          nowRateDisplay: nowDisplay,
+          diffPct: pct,
+        ),
+      );
+    }
+
+    final int days = trip.endDate.difference(trip.startDate).inDays.abs() + 1;
+    final dailyAverageKrw = days > 0 ? totalKrw / days : totalKrw;
+    final dailyAverageForeign = <String, double>{};
+    for (final entry in spentForeign.entries) {
+      dailyAverageForeign[entry.key] =
+          days > 0 ? entry.value / days : entry.value;
+    }
+
+    double taxFreeSavingsKrw = 0;
+    for (final p in purchases.where((x) => x.isTaxFree)) {
+      final krw = krwForPurchase(p);
+      if (krw == null || p.localAmount <= 0) continue;
+      final effectiveRate = krw / p.localAmount;
+      final refundedLocal =
+          (p.taxFreeAmount != null && p.taxFreeAmount! > 0)
+              ? p.taxFreeAmount!
+              : (p.localAmount * 0.08);
+      taxFreeSavingsKrw += refundedLocal * effectiveRate;
+      final currency = p.localCurrency.toUpperCase();
+      taxFreeSavingsForeign[currency] =
+          (taxFreeSavingsForeign[currency] ?? 0) + refundedLocal;
+    }
+
+    final startDay = DateTime(
+      trip.startDate.year,
+      trip.startDate.month,
+      trip.startDate.day,
+    );
+    final endDay = DateTime(
+      trip.endDate.year,
+      trip.endDate.month,
+      trip.endDate.day,
+    );
+    final moneyFx = NumberFormat('#,##0.00', 'en_US');
+    final linePoints = <_DailyPoint>[];
+    DateTime cursor = startDay;
+    int index = 0;
+    while (!cursor.isAfter(endDay)) {
+      final foreignSummary = _formatForeignAmounts(
+        dailyForeign[cursor] ?? const <String, double>{},
+        moneyFx,
+      );
+      linePoints.add(
+        _DailyPoint(
+          index.toDouble(),
+          dailyKrw[cursor] ?? 0,
+          DateFormat('MM/dd').format(cursor),
+          foreignSummary,
+        ),
+      );
+      cursor = cursor.add(const Duration(days: 1));
+      index++;
+    }
+
+    return _TripMetrics(
+      totalKrw: totalKrw,
+      totalExchangedKrw: totalExchangedKrw,
+      dailyAverageKrw: dailyAverageKrw,
+      taxFreeSavingsKrw: taxFreeSavingsKrw,
+      categoryKrw: categoryKrw,
+      categoryForeignByCategory: categoryForeignByCategory,
+      linePoints: linePoints,
+      exchangedByCurrency: exchangedForeign,
+      spentByCurrency: spentForeign,
+      dailyAverageByCurrency: dailyAverageForeign,
+      taxFreeSavingsByCurrency: taxFreeSavingsForeign,
+      remainByCurrency: remainByCurrency,
+      remainKrwEstimate: remainKrwEstimate,
+      exchangeComparisons: exchangeComparisons,
+    );
+  }
+
+  Widget _buildTripDashboard(
+    BuildContext context,
+    TravelTrip trip,
+    _TripMetrics metrics,
+  ) {
+    final moneyKrw = NumberFormat('#,##0', 'ko_KR');
+    final moneyFx = NumberFormat('#,##0.00', 'en_US');
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFFF6F1), Color(0xFFEAF8FF)],
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1A000000),
+            blurRadius: 18,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('여행 요약', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            ...data.trips.map((trip) {
-              final tripPurchases =
-                  data.purchases.where((p) => p.tripId == trip.id).toList();
-              final tripExchanges =
-                  data.exchanges.where((e) => e.tripId == trip.id).toList();
-
-              final localTotals = <String, double>{};
-              for (final p in tripPurchases) {
-                localTotals[p.localCurrency] =
-                    (localTotals[p.localCurrency] ?? 0) + p.localAmount;
-              }
-
-              final krwTotal = tripPurchases.fold<double>(0, (acc, p) {
-                final v = krwForPurchase(p);
-                return acc + (v ?? 0);
-              });
-
-              final exchangedForeign = <String, double>{};
-              for (final e in tripExchanges) {
-                exchangedForeign[e.foreignCurrency] =
-                    (exchangedForeign[e.foreignCurrency] ?? 0) +
-                    e.foreignAmount;
-              }
-              final spentForeign = <String, double>{};
-              for (final p in tripPurchases) {
-                spentForeign[p.localCurrency] =
-                    (spentForeign[p.localCurrency] ?? 0) + p.localAmount;
-              }
-
-              return Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        trip.name,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${DateFormat('yyyy.MM.dd').format(trip.startDate)} ~ ${DateFormat('yyyy.MM.dd').format(trip.endDate)}',
-                      ),
-                      const SizedBox(height: 10),
-                      Text('총 지출(원화 환산): ${money.format(krwTotal)} KRW'),
-                      const SizedBox(height: 8),
-                      if (localTotals.isNotEmpty) ...[
-                        Text(
-                          '통화별 지출',
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                        const SizedBox(height: 4),
-                        ...localTotals.entries.map(
-                          (e) => Text('- ${e.key}: ${money.format(e.value)}'),
-                        ),
-                      ],
-                      if (exchangedForeign.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          '나의 환전 정보',
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                        const SizedBox(height: 4),
-                        ...exchangedForeign.entries.map((e) {
-                          final spent = spentForeign[e.key] ?? 0;
-                          final remain = e.value - spent;
-                          return Text(
-                            '- ${e.key}: 환전 ${money.format(e.value)} / 지출 ${money.format(spent)} / 잔액 ${money.format(remain)}',
-                          );
-                        }),
-                        const SizedBox(height: 8),
-                        Text(
-                          '나의 평균환전 / 현재 환율',
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                        const SizedBox(height: 4),
-                        ...exchangedForeign.keys.map((currency) {
-                          final exForCurrency =
-                              tripExchanges
-                                  .where((x) => x.foreignCurrency == currency)
-                                  .toList();
-                          final sumKrw = exForCurrency.fold<double>(
-                            0,
-                            (a, b) => a + b.krwAmount,
-                          );
-                          final sumForeign = exForCurrency.fold<double>(
-                            0,
-                            (a, b) => a + b.foreignAmount,
-                          );
-                          final avgRate =
-                              sumForeign > 0 ? sumKrw / sumForeign : null;
-                          final nowRate = data.latestRates[currency]?.rate;
-                          if (avgRate == null || nowRate == null) {
-                            return const Text(
-                              '- 환율 비교: 데이터 부족',
-                              style: TextStyle(fontSize: 12),
-                            );
-                          }
-
-                          final unit =
-                              _TripsScreenState._currencyUnits[currency
-                                  .toUpperCase()] ??
-                              1;
-                          // Simple string formatting to avoid NumberFormat issues
-                          final displayAvg = avgRate * unit;
-                          // For display, use the rate directly as stored in DB
-                          final displayNow = nowRate;
-
-                          // For percentage calculation, use display rates for consistent units
-                          final dbUnit =
-                              _TripsScreenState._currencyUnits[currency
-                                  .toUpperCase()] ??
-                              1;
-                          final displayAvgRate = avgRate * dbUnit;
-
-                          final diffPct =
-                              ((displayNow - displayAvgRate) / displayAvgRate) *
-                              100;
-                          final sign = diffPct >= 0 ? '+' : '';
-                          return ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 300),
-                            child: Text(
-                              '- $currency ${unit == 100 ? "(100단위) " : ""}나의 평균환전 ${money.format(displayAvg)} / 현재 환율 ${money.format(displayNow)} (${sign}${diffPct.toStringAsFixed(2)}%)',
-                              style: Theme.of(context).textTheme.bodySmall,
-                              overflow: TextOverflow.ellipsis,
-                              maxLines: 2,
-                            ),
-                          );
-                        }),
-                      ],
-                    ],
+            Text(
+              trip.name,
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '${DateFormat('yyyy.MM.dd').format(trip.startDate)} - ${DateFormat('yyyy.MM.dd').format(trip.endDate)}',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: Colors.black54),
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                _kpiCard(
+                  context,
+                  title: '총 환전액',
+                  value: '${moneyKrw.format(metrics.totalExchangedKrw)} KRW',
+                  secondaryValue: _formatForeignAmounts(
+                    metrics.exchangedByCurrency,
+                    moneyFx,
                   ),
+                  icon: Icons.currency_exchange_rounded,
+                  colors: const [Color(0xFF845EF7), Color(0xFF5C7CFA)],
                 ),
-              );
-            }),
+                _kpiCard(
+                  context,
+                  title: '총 지출액',
+                  value: '${moneyKrw.format(metrics.totalKrw)} KRW',
+                  secondaryValue: _formatForeignAmounts(
+                    metrics.spentByCurrency,
+                    moneyFx,
+                  ),
+                  icon: Icons.account_balance_wallet_rounded,
+                  colors: const [Color(0xFFFF8A65), Color(0xFFFF6B6B)],
+                ),
+                _kpiCard(
+                  context,
+                  title: '남은 잔액',
+                  value: '${moneyKrw.format(metrics.remainKrwEstimate)} KRW',
+                  secondaryValue: _formatForeignAmounts(
+                    metrics.remainByCurrency,
+                    moneyFx,
+                  ),
+                  icon: Icons.payments_rounded,
+                  colors: const [Color(0xFFFFD43B), Color(0xFFFFA94D)],
+                ),
+                _kpiCard(
+                  context,
+                  title: '일평균 지출액',
+                  value: '${moneyKrw.format(metrics.dailyAverageKrw)} KRW',
+                  secondaryValue: _formatForeignAmounts(
+                    metrics.dailyAverageByCurrency,
+                    moneyFx,
+                  ),
+                  icon: Icons.calendar_view_week_rounded,
+                  colors: const [Color(0xFF4DABF7), Color(0xFF748FFC)],
+                ),
+                _kpiCard(
+                  context,
+                  title: 'Tax-Free 절감액',
+                  value: '${moneyKrw.format(metrics.taxFreeSavingsKrw)} KRW',
+                  secondaryValue: _formatForeignAmounts(
+                    metrics.taxFreeSavingsByCurrency,
+                    moneyFx,
+                  ),
+                  icon: Icons.savings_rounded,
+                  colors: const [Color(0xFF20C997), Color(0xFF69DB7C)],
+                ),
+                _kpiCard(
+                  context,
+                  title: '평균환전 vs 현재환율',
+                  value: _avgVsNowValue(metrics.exchangeComparisons, moneyFx),
+                  secondaryValue: _avgVsNowSub(metrics.exchangeComparisons),
+                  icon: Icons.trending_up_rounded,
+                  colors: const [Color(0xFF495057), Color(0xFF343A40)],
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            _panel(
+              context,
+              title: '카테고리별 지출 비중',
+              child: _buildCategoryPie(
+                context,
+                metrics.categoryKrw,
+                metrics.categoryForeignByCategory,
+              ),
+            ),
+            const SizedBox(height: 12),
+            _panel(
+              context,
+              title: '일자별 지출 추이',
+              child: _buildDailyLineChart(context, metrics.linePoints),
+            ),
           ],
         ),
       ),
     );
   }
+
+  String _formatForeignAmounts(
+    Map<String, double> values,
+    NumberFormat formatter,
+  ) {
+    final entries =
+        values.entries.where((e) => e.value.abs() > 0.000001).toList()
+          ..sort((a, b) => b.value.abs().compareTo(a.value.abs()));
+    if (entries.isEmpty) return '-';
+    return entries
+        .map((e) {
+          final sign = e.value < 0 ? '-' : '';
+          return '$sign${formatter.format(e.value.abs())}${e.key.toUpperCase()}';
+        })
+        .join(' · ');
+  }
+
+  String _avgVsNowValue(
+    List<_ExchangeComparison> comparisons,
+    NumberFormat formatter,
+  ) {
+    if (comparisons.isEmpty) return '-';
+    final sorted = [...comparisons]
+      ..sort((a, b) => b.nowRateDisplay.compareTo(a.nowRateDisplay));
+    final first = sorted.first;
+    return '${formatter.format(first.avgRateDisplay)} → ${formatter.format(first.nowRateDisplay)} ${first.currency}';
+  }
+
+  String? _avgVsNowSub(List<_ExchangeComparison> comparisons) {
+    if (comparisons.isEmpty) return '데이터 부족';
+    final sorted = [...comparisons]
+      ..sort((a, b) => b.nowRateDisplay.compareTo(a.nowRateDisplay));
+    final first = sorted.first;
+    final sign = first.diffPct >= 0 ? '+' : '';
+    return '변동 $sign${first.diffPct.toStringAsFixed(2)}%';
+  }
+
+  Widget _buildCategoryPie(
+    BuildContext context,
+    Map<String, double> categoryKrw,
+    Map<String, Map<String, double>> categoryForeignByCategory,
+  ) {
+    if (categoryKrw.isEmpty) {
+      return Text('지출 데이터가 없어요.', style: Theme.of(context).textTheme.bodySmall);
+    }
+
+    final entries =
+        categoryKrw.entries.toList()
+          ..sort((a, b) => b.value.compareTo(a.value));
+    final total = entries.fold<double>(0, (a, b) => a + b.value);
+    final moneyKrw = NumberFormat('#,##0', 'ko_KR');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 210,
+          child: PieChart(
+            PieChartData(
+              sectionsSpace: 2,
+              centerSpaceRadius: 44,
+              sections: List.generate(entries.length, (i) {
+                final e = entries[i];
+                final pct = total == 0 ? 0 : (e.value / total) * 100;
+                return PieChartSectionData(
+                  value: e.value,
+                  color: _chartPalette[i % _chartPalette.length],
+                  radius: 72,
+                  title: '${pct.toStringAsFixed(0)}%',
+                  titleStyle: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                );
+              }),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: List.generate(entries.length, (i) {
+            final e = entries[i];
+            final pct = total == 0 ? 0 : (e.value / total) * 100;
+            final foreign = _formatForeignAmounts(
+              categoryForeignByCategory[e.key] ?? const <String, double>{},
+              NumberFormat('#,##0.00', 'en_US'),
+            );
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.8),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: const Color(0x11000000)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: _chartPalette[i % _chartPalette.length],
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '${e.key} ${pct.toStringAsFixed(1)}% (${moneyKrw.format(e.value)} KRW${foreign == '-' ? '' : ' / $foreign'})',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            );
+          }),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDailyLineChart(BuildContext context, List<_DailyPoint> points) {
+    if (points.isEmpty) {
+      return Text('지출 데이터가 없어요.', style: Theme.of(context).textTheme.bodySmall);
+    }
+
+    final maxY = points.fold<double>(0, (a, b) => a > b.krw ? a : b.krw);
+    final axisMax = maxY <= 0 ? 1000.0 : maxY * 1.2;
+
+    return SizedBox(
+      height: 220,
+      child: LineChart(
+        LineChartData(
+          minX: 0,
+          maxX: points.last.x,
+          minY: 0,
+          maxY: axisMax,
+          gridData: FlGridData(
+            drawVerticalLine: false,
+            horizontalInterval: axisMax / 4,
+            getDrawingHorizontalLine:
+                (value) =>
+                    const FlLine(color: Color(0x11000000), strokeWidth: 1),
+          ),
+          titlesData: FlTitlesData(
+            topTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            rightTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            leftTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 44,
+                interval: axisMax / 4,
+                getTitlesWidget: (value, meta) {
+                  final text =
+                      value >= 10000
+                          ? '${(value / 10000).toStringAsFixed(0)}만'
+                          : value.toStringAsFixed(0);
+                  return Text(
+                    text,
+                    style: const TextStyle(fontSize: 10, color: Colors.black54),
+                  );
+                },
+              ),
+            ),
+            bottomTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 28,
+                interval:
+                    points.length <= 6 ? 1 : (points.length / 5).ceilToDouble(),
+                getTitlesWidget: (value, meta) {
+                  final idx = value.round();
+                  if (idx < 0 || idx >= points.length)
+                    return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      points[idx].label,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: Colors.black54,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          borderData: FlBorderData(show: false),
+          lineTouchData: LineTouchData(
+            enabled: true,
+            touchTooltipData: LineTouchTooltipData(
+              getTooltipColor: (_) => const Color(0xFF1F2937),
+              getTooltipItems:
+                  (spots) =>
+                      spots.map((s) {
+                        final p = points[s.x.round()];
+                        return LineTooltipItem(
+                          '${p.label}\n${NumberFormat('#,##0', 'ko_KR').format(s.y)} KRW${p.foreignSummary == '-' ? '' : '\n${p.foreignSummary}'}',
+                          const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        );
+                      }).toList(),
+            ),
+          ),
+          lineBarsData: [
+            LineChartBarData(
+              isCurved: true,
+              barWidth: 3,
+              gradient: const LinearGradient(colors: _lineGradient),
+              spots: points.map((e) => FlSpot(e.x, e.krw)).toList(),
+              dotData: FlDotData(
+                show: true,
+                getDotPainter: (spot, percent, bar, index) {
+                  return FlDotCirclePainter(
+                    radius: 3.5,
+                    color: Colors.white,
+                    strokeWidth: 2.4,
+                    strokeColor: _lineGradient[index % _lineGradient.length],
+                  );
+                },
+              ),
+              belowBarData: BarAreaData(
+                show: true,
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    _lineGradient.first.withOpacity(0.32),
+                    _lineGradient.last.withOpacity(0.03),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _panel(
+    BuildContext context, {
+    required String title,
+    required Widget child,
+  }) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.74),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0x12FFFFFF)),
+      ),
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (title.isNotEmpty) ...[
+            Text(
+              title,
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+          ],
+          child,
+        ],
+      ),
+    );
+  }
+
+  Widget _kpiCard(
+    BuildContext context, {
+    required String title,
+    required String value,
+    String? secondaryValue,
+    required IconData icon,
+    required List<Color> colors,
+  }) {
+    return Container(
+      width: 152,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: colors,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1A000000),
+            blurRadius: 10,
+            offset: Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: Colors.white, size: 20),
+          const SizedBox(height: 8),
+          Text(
+            title,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: Colors.white.withOpacity(0.92),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          if (secondaryValue != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              secondaryValue,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Colors.white.withOpacity(0.92),
+                fontWeight: FontWeight.w600,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _TripMetrics {
+  const _TripMetrics({
+    required this.totalKrw,
+    required this.totalExchangedKrw,
+    required this.dailyAverageKrw,
+    required this.taxFreeSavingsKrw,
+    required this.categoryKrw,
+    required this.categoryForeignByCategory,
+    required this.linePoints,
+    required this.exchangedByCurrency,
+    required this.spentByCurrency,
+    required this.dailyAverageByCurrency,
+    required this.taxFreeSavingsByCurrency,
+    required this.remainByCurrency,
+    required this.remainKrwEstimate,
+    required this.exchangeComparisons,
+  });
+
+  final double totalKrw;
+  final double totalExchangedKrw;
+  final double dailyAverageKrw;
+  final double taxFreeSavingsKrw;
+  final Map<String, double> categoryKrw;
+  final Map<String, Map<String, double>> categoryForeignByCategory;
+  final List<_DailyPoint> linePoints;
+  final Map<String, double> exchangedByCurrency;
+  final Map<String, double> spentByCurrency;
+  final Map<String, double> dailyAverageByCurrency;
+  final Map<String, double> taxFreeSavingsByCurrency;
+  final Map<String, double> remainByCurrency;
+  final double remainKrwEstimate;
+  final List<_ExchangeComparison> exchangeComparisons;
+}
+
+class _DailyPoint {
+  const _DailyPoint(this.x, this.krw, this.label, this.foreignSummary);
+  final double x;
+  final double krw;
+  final String label;
+  final String foreignSummary;
+}
+
+class _ExchangeComparison {
+  const _ExchangeComparison({
+    required this.currency,
+    required this.avgRateDisplay,
+    required this.nowRateDisplay,
+    required this.diffPct,
+  });
+
+  final String currency;
+  final double avgRateDisplay;
+  final double nowRateDisplay;
+  final double diffPct;
 }
 
 class _CalendarData {
@@ -1617,4 +2670,288 @@ class _CalendarData {
   final List<PurchaseRecord> purchases;
   final List<ExchangeRecord> exchanges;
   final Map<String, ExchangeRateSnapshot> latestRates;
+}
+
+// Drawer 메뉴 아이템
+class _DrawerTile extends StatelessWidget {
+  const _DrawerTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF0EE),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(icon, color: const Color(0xFFFF6B6B), size: 20),
+      ),
+      title: Text(
+        label,
+        style: GoogleFonts.notoSansKr(
+          fontWeight: FontWeight.w600,
+          fontSize: 14,
+          color: const Color(0xFF333333),
+        ),
+      ),
+      onTap: onTap,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+    );
+  }
+}
+
+class _TaxLimitDashboard extends StatefulWidget {
+  const _TaxLimitDashboard({
+    required this.purchases,
+    required this.latestRates,
+    required this.tripName,
+  });
+
+  final List<PurchaseRecord> purchases;
+  final Map<String, ExchangeRateSnapshot> latestRates;
+  final String tripName;
+
+  @override
+  State<_TaxLimitDashboard> createState() => _TaxLimitDashboardState();
+}
+
+class _TaxItem {
+  final double usdValue;
+  final double taxRate;
+  _TaxItem(this.usdValue, this.taxRate);
+}
+
+class _TaxLimitDashboardState extends State<_TaxLimitDashboard> {
+  bool _isUsLimit = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<_TaxItem> items = [];
+    final usdRate = widget.latestRates['USD']?.rate;
+
+    for (final p in widget.purchases) {
+      if (!p.isCustomsTarget) continue;
+      if (p.category == '쇼핑' &&
+          p.subCategory != null &&
+          p.subCategory!.contains('별도면세')) {
+        continue;
+      }
+
+      double amount = p.localAmount;
+      if (p.isTaxFree) {
+        if (p.taxFreeAmount != null) {
+          amount -= p.taxFreeAmount!;
+        } else {
+          // If checked as tax-free but exact amount unknown, automatically assume 8% refund
+          amount = amount * 0.92;
+        }
+      }
+      if (amount <= 0) continue;
+
+      double usdValue = 0.0;
+      if (p.localCurrency.toUpperCase() == 'USD') {
+        usdValue = amount;
+      } else if (usdRate != null && usdRate > 0) {
+        final curRate = widget.latestRates[p.localCurrency.toUpperCase()]?.rate;
+        if (curRate != null) {
+          usdValue = (amount * curRate) / usdRate;
+        }
+      }
+      if (usdValue <= 0) continue;
+
+      double taxRate = 0.15;
+      if (p.category == '쇼핑' && p.subCategory != null) {
+        if (p.subCategory!.contains('25%'))
+          taxRate = 0.25;
+        else if (p.subCategory!.contains('20%'))
+          taxRate = 0.20;
+        else if (p.subCategory!.contains('10%'))
+          taxRate = 0.10;
+        else if (p.subCategory!.contains('0%'))
+          taxRate = 0.0;
+      }
+
+      items.add(_TaxItem(usdValue, taxRate));
+    }
+
+    items.sort((a, b) => b.taxRate.compareTo(a.taxRate));
+
+    double totalUsd = 0.0;
+    double limitRemaining = _isUsLimit ? 200.0 : 150.0;
+    double expectedTaxUsd = 0.0;
+
+    for (final item in items) {
+      totalUsd += item.usdValue;
+      if (limitRemaining >= item.usdValue) {
+        limitRemaining -= item.usdValue;
+      } else if (limitRemaining > 0) {
+        final taxableUsd = item.usdValue - limitRemaining;
+        expectedTaxUsd += taxableUsd * item.taxRate;
+        limitRemaining = 0.0;
+      } else {
+        expectedTaxUsd += item.usdValue * item.taxRate;
+      }
+    }
+
+    final limitUsd = _isUsLimit ? 200.0 : 150.0;
+    final progress = (totalUsd / limitUsd).clamp(0.0, 1.0);
+    final expectedTaxKrw = (expectedTaxUsd * (usdRate ?? 1350.0)).round();
+
+    Color progressColor = const Color(0xFF4EC9E1); // Blue default
+    if (progress >= 1.0) {
+      progressColor = const Color(0xFFFF6B6B); // Coral for over
+    } else if (progress >= 0.8) {
+      progressColor = const Color(0xFFFFC85E); // Yellow for warning
+    }
+
+    final money = NumberFormat('#,##0', 'ko_KR');
+    final moneyUsd = NumberFormat('#,##0.00', 'en_US');
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color:
+              progress >= 1.0
+                  ? const Color(0xFFFF6B6B).withOpacity(0.5)
+                  : Colors.transparent,
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color:
+                progress >= 1.0
+                    ? const Color(0xFFFF6B6B).withOpacity(0.15)
+                    : Colors.black.withOpacity(0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '관세 대상 지출 (${widget.tripName})',
+                style: GoogleFonts.notoSansKr(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  color: const Color(0xFF555555),
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '(미국발 \$200)',
+                    style: GoogleFonts.notoSansKr(
+                      fontSize: 11,
+                      color: const Color(0xFF888888),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  SizedBox(
+                    height: 20,
+                    width: 32,
+                    child: FittedBox(
+                      fit: BoxFit.fill,
+                      child: Switch(
+                        value: _isUsLimit,
+                        onChanged: (v) => setState(() => _isUsLimit = v),
+                        activeColor: const Color(0xFF4EC9E1),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                '\$ ${moneyUsd.format(totalUsd)}',
+                style: GoogleFonts.notoSansKr(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 22,
+                  color:
+                      progress >= 1.0
+                          ? const Color(0xFFFF6B6B)
+                          : const Color(0xFF333333),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                '/ \$${limitUsd.toInt()} USD',
+                style: GoogleFonts.notoSansKr(
+                  color: const Color(0xFFAAAAAA),
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: progress,
+              backgroundColor: const Color(0xFFF5F5F5),
+              valueColor: AlwaysStoppedAnimation<Color>(progressColor),
+              minHeight: 10,
+            ),
+          ),
+          if (progress >= 1.0) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF0EE),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    size: 16,
+                    color: Color(0xFFFF6B6B),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      '초과분 예상 관세: 약 ${money.format(expectedTaxKrw)}원 (카테고리별 세율 자동 적용)',
+                      style: GoogleFonts.notoSansKr(
+                        color: const Color(0xFFFF6B6B),
+                        fontWeight: FontWeight.w700,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }

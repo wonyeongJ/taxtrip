@@ -14,15 +14,13 @@ def fetch_realtime_rates(
     api_url: str,
     api_key: str,
     base_currency: str,
+    target_date_str: str, # added parameter
     symbols: Iterable[str],
 ) -> dict[str, float]:
     """  API  """
-    from datetime import datetime
-    today = datetime.now().strftime("%Y%m%d")
-    
     params = {
         "authkey": api_key,
-        "searchdate": today,
+        "searchdate": target_date_str,
         "data": "AP01"  # AP01: 
     }
     headers = {}
@@ -37,33 +35,10 @@ def fetch_realtime_rates(
         
         res.raise_for_status()
         
-        if not res.text.strip():
-            print("API returned empty response, using mock data for testing")
-            # Mock data for testing
-            data = [
-                {"cur_unit": "USD", "deal_bas_r": "1,350.50"},
-                {"cur_unit": "EUR", "deal_bas_r": "1,742.74"},
-                {"cur_unit": "JPY", "deal_bas_r": "9.25"},
-                {"cur_unit": "CNY", "deal_bas_r": "185.20"},
-                {"cur_unit": "GBP", "deal_bas_r": "1,680.90"},
-                {"cur_unit": "HKD", "deal_bas_r": "173.20"},
-                {"cur_unit": "TWD", "deal_bas_r": "42.80"},
-                {"cur_unit": "THB", "deal_bas_r": "38.90"},
-                {"cur_unit": "PHP", "deal_bas_r": "23.60"},
-                {"cur_unit": "VND", "deal_bas_r": "0.054"},
-                {"cur_unit": "IDR", "deal_bas_r": "0.087"},
-                {"cur_unit": "SGD", "deal_bas_r": "998.40"},
-                {"cur_unit": "AUD", "deal_bas_r": "856.70"},
-                {"cur_unit": "CAD", "deal_bas_r": "965.30"},
-                {"cur_unit": "CHF", "deal_bas_r": "1,485.60"},
-                {"cur_unit": "NZD", "deal_bas_r": "782.40"},
-                {"cur_unit": "INR", "deal_bas_r": "15.80"},
-                {"cur_unit": "MYR", "deal_bas_r": "298.50"},
-                {"cur_unit": "MNT", "deal_bas_r": "0.39"},
-                {"cur_unit": "MOP", "deal_bas_r": "167.80"}
-            ]
-        else:
-            data = res.json()
+        if not res.text.strip() or res.text.strip() == "[]":
+            return {}  # No data, return empty dict to let runner lookback
+
+        data = res.json()
 
     # API 
     # API 
@@ -79,7 +54,13 @@ def fetch_realtime_rates(
                     deal_bas_r = item.get("deal_bas_r", "").replace(",", "")
                     if deal_bas_r:
                         try:
-                            out[currency] = float(deal_bas_r)
+                            rate = float(deal_bas_r)
+                            # 100단위 통화(엔화 등)를 1단위로 정규화 (100엔=900원 -> 1엔=9원)
+                            if "(100)" in cur_unit:
+                                rate = rate / 100.0
+                            elif currency in ["JPY", "VND", "IDR"] and rate > 100.0:
+                                rate = rate / 100.0
+                            out[currency] = rate
                         except (TypeError, ValueError):
                             continue
     elif isinstance(data, dict):
@@ -128,30 +109,39 @@ def run() -> None:
     settings = get_settings()
     client = create_client(settings.supabase_url, settings.supabase_service_role_key)
 
-    # Check if API is available (weekdays 9:00-18:00 KST)
-    now = datetime.now()
-    is_weekday = now.weekday() < 5  # 0-4 = Monday-Friday
-    is_business_hours = 9 <= now.hour < 18
-    
-    if not is_weekday or not is_business_hours:
-        print(f"API not available (weekday: {is_weekday}, business hours: {is_business_hours})")
-        return
+    kst = timezone(timedelta(hours=9))
+    target_date = datetime.now(kst)
+    data = {}
 
     try:
-        # Fetch exchange rates from Korea Export-Import Bank
-        data = fetch_realtime_rates(
-            api_url=settings.korea_eximbank_api_url,
-            api_key=settings.korea_eximbank_api_key,
-            base_currency="KRW",
-            symbols=[]
-        )
+        # 최대 7일 전까지 조회 (공휴일/주말 및 오전 운영시간 전 오픈API 미지원 고려)
+        for _ in range(7):
+            date_str = target_date.strftime("%Y%m%d")
+            print(f"Fetching rates for {date_str}...")
+            
+            data = fetch_realtime_rates(
+                api_url=settings.korea_eximbank_api_url,
+                api_key=settings.korea_eximbank_api_key,
+                base_currency="KRW",
+                target_date_str=date_str,
+                symbols=[]
+            )
+            
+            if data:
+                print(f"[{date_str}] 데이터 조회 성공!")
+                break
+                
+            print(f"[{date_str}] 데이터 없음. 전일로 넘어갑니다...")
+            target_date -= timedelta(days=1)
+            import time
+            time.sleep(0.5)
         
         if data:
             # Store in database
             upsert_realtime_rates(client, data)
             print(f"Successfully updated {len(data)} exchange rates")
         else:
-            print("No exchange rate data received")
+            print("최대 7일을 탐색했으나 환율 데이터를 받지 못했습니다.")
             
     except Exception as e:
         print(f"Error updating exchange rates: {e}")
