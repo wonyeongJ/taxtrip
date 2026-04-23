@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -26,6 +26,10 @@ class TripsScreen extends StatefulWidget {
   @override
   State<TripsScreen> createState() => _TripsScreenState();
 }
+
+// 브랜드 테마 컬러
+const _teal = Color(0xFF14B8A6);
+const _rose = Color(0xFFE11D48); // 일요일/경고용
 
 class _TripsScreenState extends State<TripsScreen> {
   final _tripsRepo = TripsRepository();
@@ -2137,42 +2141,52 @@ class _TripAnalysisDashboard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFFF6F1), Color(0xFFEAF8FF)],
-        ),
-        boxShadow: const [
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: [
           BoxShadow(
-            color: Color(0x1A000000),
-            blurRadius: 18,
-            offset: Offset(0, 8),
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              trip.name,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  trip.name,
+                  style: GoogleFonts.notoSansKr(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 20,
+                    color: const Color(0xFF1F2937),
+                    letterSpacing: -0.5,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${DateFormat('yyyy.MM.dd').format(trip.startDate)} - ${DateFormat('yyyy.MM.dd').format(trip.endDate)}',
+                  style: GoogleFonts.notoSansKr(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.grey.shade500,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 2),
-            Text(
-              '${DateFormat('yyyy.MM.dd').format(trip.startDate)} - ${DateFormat('yyyy.MM.dd').format(trip.endDate)}',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: Colors.black54),
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
+            const SizedBox(height: 20),
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 2.0, // 오버플로 방지를 위해 비율 미세 조정 (높이 약간 확보)
               children: [
                 _kpiCard(
                   context,
@@ -2183,7 +2197,7 @@ class _TripAnalysisDashboard extends StatelessWidget {
                     moneyFx,
                   ),
                   icon: Icons.currency_exchange_rounded,
-                  colors: const [Color(0xFF845EF7), Color(0xFF5C7CFA)],
+                  colors: const [Color(0xFF6366F1), Color(0xFF4F46E5)],
                 ),
                 _kpiCard(
                   context,
@@ -2194,7 +2208,7 @@ class _TripAnalysisDashboard extends StatelessWidget {
                     moneyFx,
                   ),
                   icon: Icons.account_balance_wallet_rounded,
-                  colors: const [Color(0xFFFF8A65), Color(0xFFFF6B6B)],
+                  colors: const [Color(0xFFFB7185), Color(0xFFE11D48)],
                 ),
                 _kpiCard(
                   context,
@@ -2205,7 +2219,7 @@ class _TripAnalysisDashboard extends StatelessWidget {
                     moneyFx,
                   ),
                   icon: Icons.payments_rounded,
-                  colors: const [Color(0xFFFFD43B), Color(0xFFFFA94D)],
+                  colors: const [Color(0xFFFBBF24), Color(0xFFF59E0B)],
                 ),
                 _kpiCard(
                   context,
@@ -2216,7 +2230,7 @@ class _TripAnalysisDashboard extends StatelessWidget {
                     moneyFx,
                   ),
                   icon: Icons.calendar_view_week_rounded,
-                  colors: const [Color(0xFF4DABF7), Color(0xFF748FFC)],
+                  colors: const [Color(0xFF60A5FA), Color(0xFF2563EB)],
                 ),
                 _kpiCard(
                   context,
@@ -2227,15 +2241,15 @@ class _TripAnalysisDashboard extends StatelessWidget {
                     moneyFx,
                   ),
                   icon: Icons.savings_rounded,
-                  colors: const [Color(0xFF20C997), Color(0xFF69DB7C)],
+                  colors: const [Color(0xFF34D399), Color(0xFF10B981)],
                 ),
                 _kpiCard(
                   context,
-                  title: '평균환전 vs 현재환율',
+                  title: '환율 비교',
                   value: _avgVsNowValue(metrics.exchangeComparisons, moneyFx),
-                  secondaryValue: _avgVsNowSub(metrics.exchangeComparisons),
+                  secondaryValue: _avgVsNowSub(metrics.exchangeComparisons, moneyFx),
                   icon: Icons.trending_up_rounded,
-                  colors: const [Color(0xFF495057), Color(0xFF343A40)],
+                  colors: const [Color(0xFF4B5563), Color(0xFF1F2937)],
                 ),
               ],
             ),
@@ -2285,16 +2299,19 @@ class _TripAnalysisDashboard extends StatelessWidget {
     final sorted = [...comparisons]
       ..sort((a, b) => b.nowRateDisplay.compareTo(a.nowRateDisplay));
     final first = sorted.first;
-    return '${formatter.format(first.avgRateDisplay)} → ${formatter.format(first.nowRateDisplay)} ${first.currency}';
+    return '내 평균 ${formatter.format(first.avgRateDisplay)} ${first.currency}';
   }
 
-  String? _avgVsNowSub(List<_ExchangeComparison> comparisons) {
+  String? _avgVsNowSub(
+    List<_ExchangeComparison> comparisons,
+    NumberFormat formatter,
+  ) {
     if (comparisons.isEmpty) return '데이터 부족';
     final sorted = [...comparisons]
       ..sort((a, b) => b.nowRateDisplay.compareTo(a.nowRateDisplay));
     final first = sorted.first;
-    final sign = first.diffPct >= 0 ? '+' : '';
-    return '변동 $sign${first.diffPct.toStringAsFixed(2)}%';
+    final sign = first.diffPct > 0 ? '▲' : (first.diffPct < 0 ? '▼' : '');
+    return '현재 ${formatter.format(first.nowRateDisplay)} ${first.currency} ($sign${first.diffPct.abs().toStringAsFixed(2)}%)';
   }
 
   Widget _buildCategoryPie(
@@ -2339,7 +2356,7 @@ class _TripAnalysisDashboard extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 20),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -2547,50 +2564,58 @@ class _TripAnalysisDashboard extends StatelessWidget {
     required List<Color> colors,
   }) {
     return Container(
-      width: 152,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: colors,
         ),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x1A000000),
-            blurRadius: 10,
-            offset: Offset(0, 5),
+            color: colors.last.withOpacity(0.35),
+            blurRadius: 15,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: Colors.white, size: 20),
-          const SizedBox(height: 8),
+          Icon(icon, color: Colors.white.withOpacity(0.95), size: 18),
+          const SizedBox(height: 5),
           Text(
             title,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: Colors.white.withOpacity(0.92),
+            style: GoogleFonts.notoSansKr(
+              color: Colors.white.withOpacity(0.85),
               fontWeight: FontWeight.w600,
+              fontSize: 11,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w800,
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: GoogleFonts.notoSansKr(
+                color: Colors.white,
+                fontWeight: FontWeight.w900,
+                fontSize: 17,
+                letterSpacing: -0.5,
+              ),
             ),
           ),
           if (secondaryValue != null) ...[
-            const SizedBox(height: 2),
+            const SizedBox(height: 1),
             Text(
               secondaryValue,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Colors.white.withOpacity(0.92),
-                fontWeight: FontWeight.w600,
+              style: GoogleFonts.notoSansKr(
+                color: Colors.white.withOpacity(0.9),
+                fontWeight: FontWeight.w700,
+                fontSize: 10,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

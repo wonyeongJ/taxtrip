@@ -137,8 +137,8 @@ def upsert_tax_rates(supabase: Client, rates: dict[str, float]) -> None:
     if not rows:
         return
 
-    # Delete all existing tax exchange rates
-    supabase.table("tax_exchange_rates").delete().neq('base_currency', 'ZZZ').execute()
+    # 기존 환율 데이터 삭제 (KRW 기준 데이터만 삭제하여 중복 방지)
+    supabase.table("tax_exchange_rates").delete().match({"base_currency": "KRW"}).execute()
     
     # Insert new tax exchange rates
     supabase.table("tax_exchange_rates").insert(rows).execute()
