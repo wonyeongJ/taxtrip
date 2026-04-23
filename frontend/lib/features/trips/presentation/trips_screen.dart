@@ -4,14 +4,14 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:postgrest/postgrest.dart';
 
-import '../../exchange/data/exchange_rates_repository.dart';
-import '../../exchange/data/exchange_records_repository.dart';
-import '../../exchange/models/exchange_rate.dart';
-import '../../exchange/models/exchange_record.dart';
-import '../../purchases/data/purchases_repository.dart';
-import '../../purchases/models/purchase_record.dart';
-import '../data/trips_repository.dart';
-import '../models/travel_trip.dart';
+import 'package:taxtrip_app/features/exchange/data/exchange_rates_repository.dart';
+import 'package:taxtrip_app/features/exchange/data/exchange_records_repository.dart';
+import 'package:taxtrip_app/features/exchange/models/exchange_rate.dart';
+import 'package:taxtrip_app/features/exchange/models/exchange_record.dart';
+import 'package:taxtrip_app/features/purchases/data/purchases_repository.dart';
+import 'package:taxtrip_app/features/purchases/models/purchase_record.dart';
+import 'package:taxtrip_app/features/trips/data/trips_repository.dart';
+import 'package:taxtrip_app/features/trips/models/travel_trip.dart';
 
 class TripsScreen extends StatefulWidget {
   const TripsScreen({
@@ -1848,7 +1848,7 @@ class _AddExchangeSheetState extends State<_AddExchangeSheet> {
   }
 }
 
-class _TripAnalysisDashboard extends StatelessWidget {
+class _TripAnalysisDashboard extends StatefulWidget {
   const _TripAnalysisDashboard({
     required this.data,
     required this.krwForPurchase,
@@ -1858,6 +1858,13 @@ class _TripAnalysisDashboard extends StatelessWidget {
   final _CalendarData data;
   final double? Function(PurchaseRecord) krwForPurchase;
   final Map<String, ExchangeRateSnapshot>? latestRates;
+
+  @override
+  State<_TripAnalysisDashboard> createState() => _TripAnalysisDashboardState();
+}
+
+class _TripAnalysisDashboardState extends State<_TripAnalysisDashboard> {
+  String? _selectedTripId;
 
   static const List<Color> _chartPalette = [
     Color(0xFFFF6B6B),
@@ -1876,8 +1883,21 @@ class _TripAnalysisDashboard extends StatelessWidget {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    final sorted = [...widget.data.trips]..sort((a, b) {
+      final byEnd = b.endDate.compareTo(a.endDate);
+      if (byEnd != 0) return byEnd;
+      return b.startDate.compareTo(a.startDate);
+    });
+    if (sorted.isNotEmpty) {
+      _selectedTripId = sorted.first.id;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final sortedTrips = [...data.trips]..sort((a, b) {
+    final sortedTrips = [...widget.data.trips]..sort((a, b) {
       final byEnd = b.endDate.compareTo(a.endDate);
       if (byEnd != 0) return byEnd;
       return b.startDate.compareTo(a.startDate);
@@ -1892,18 +1912,14 @@ class _TripAnalysisDashboard extends StatelessWidget {
       );
     }
 
-    String selectedTripId = sortedTrips.first.id;
-
-    return StatefulBuilder(
-      builder: (context, setLocalState) {
-        final selectedTrip = sortedTrips.firstWhere(
-          (t) => t.id == selectedTripId,
-          orElse: () => sortedTrips.first,
-        );
+    final selectedTrip = sortedTrips.firstWhere(
+      (t) => t.id == _selectedTripId,
+      orElse: () => sortedTrips.first,
+    );
         final tripPurchases =
-            data.purchases.where((p) => p.tripId == selectedTrip.id).toList();
+            widget.data.purchases.where((p) => p.tripId == selectedTrip.id).toList();
         final tripExchanges =
-            data.exchanges.where((e) => e.tripId == selectedTrip.id).toList();
+            widget.data.exchanges.where((e) => e.tripId == selectedTrip.id).toList();
         final metrics = _buildMetrics(
           trip: selectedTrip,
           purchases: tripPurchases,
@@ -1931,7 +1947,7 @@ class _TripAnalysisDashboard extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: selectedTripId,
+                  value: _selectedTripId,
                   decoration: const InputDecoration(
                     labelText: '분석 여행 선택',
                     border: OutlineInputBorder(),
@@ -1950,7 +1966,7 @@ class _TripAnalysisDashboard extends StatelessWidget {
                           .toList(),
                   onChanged: (v) {
                     if (v == null) return;
-                    setLocalState(() => selectedTripId = v);
+                    setState(() => _selectedTripId = v);
                   },
                 ),
                 const SizedBox(height: 14),
@@ -1959,8 +1975,6 @@ class _TripAnalysisDashboard extends StatelessWidget {
             ),
           ),
         );
-      },
-    );
   }
 
   _TripMetrics _buildMetrics({
@@ -1982,7 +1996,7 @@ class _TripAnalysisDashboard extends StatelessWidget {
     );
 
     final totalKrw = purchases.fold<double>(0, (acc, p) {
-      final krw = krwForPurchase(p) ?? 0;
+      final krw = widget.krwForPurchase(p) ?? 0;
       if (krw > 0) {
         final category = p.category.trim().isEmpty ? '기타' : p.category.trim();
         categoryKrw[category] = (categoryKrw[category] ?? 0) + krw;
@@ -2022,7 +2036,7 @@ class _TripAnalysisDashboard extends StatelessWidget {
       final currency = entry.key.toUpperCase();
       final remain = entry.value - (spentForeign[currency] ?? 0);
       remainByCurrency[currency] = remain;
-      final nowRate = data.latestRates[currency]?.rate;
+      final nowRate = widget.data.latestRates?[currency]?.rate;
       if (nowRate != null) {
         remainKrwEstimate += remain * nowRate;
       }
@@ -2039,7 +2053,7 @@ class _TripAnalysisDashboard extends StatelessWidget {
       final avgRate = sumForeign > 0 ? sumKrw / sumForeign : null;
       if (avgRate == null) continue;
 
-      final nowRateRaw = data.latestRates[currency]?.rate;
+      final nowRateRaw = widget.data.latestRates?[currency]?.rate;
       if (nowRateRaw == null) continue;
       final unit = _TripsScreenState._currencyUnits[currency] ?? 1;
       final avgDisplay = avgRate * unit;
@@ -2069,7 +2083,7 @@ class _TripAnalysisDashboard extends StatelessWidget {
 
     double taxFreeSavingsKrw = 0;
     for (final p in purchases.where((x) => x.isTaxFree)) {
-      final krw = krwForPurchase(p);
+      final krw = widget.krwForPurchase(p);
       if (krw == null || p.localAmount <= 0) continue;
       final effectiveRate = krw / p.localAmount;
       final refundedLocal =

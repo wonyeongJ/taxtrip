@@ -1,6 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../models/purchase_record.dart';
+import 'package:taxtrip_app/features/purchases/models/purchase_record.dart';
 
 class PurchasesRepository {
   PurchasesRepository({SupabaseClient? client})

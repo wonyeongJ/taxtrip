@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../home/home_screen.dart';
-import 'login_screen.dart';
+import 'package:taxtrip_app/features/home/home_screen.dart';
+import 'package:taxtrip_app/features/auth/login_screen.dart';
 
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});

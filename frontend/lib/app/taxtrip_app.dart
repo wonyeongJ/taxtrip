@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../features/auth/auth_gate.dart';
+import 'package:taxtrip_app/features/auth/auth_gate.dart';
 
 class TaxTripApp extends StatelessWidget {
   const TaxTripApp({super.key});

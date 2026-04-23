@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'app/missing_config_app.dart';
-import 'app/taxtrip_app.dart';
-import 'core/config/env.dart';
+import 'package:taxtrip_app/app/missing_config_app.dart';
+import 'package:taxtrip_app/app/taxtrip_app.dart';
+import 'package:taxtrip_app/core/config/env.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

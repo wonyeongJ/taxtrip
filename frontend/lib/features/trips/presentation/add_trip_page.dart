@@ -1,7 +1,7 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:postgrest/postgrest.dart';
 
-import '../data/trips_repository.dart';
+import 'package:taxtrip_app/features/trips/data/trips_repository.dart';
 
 class AddTripPage extends StatefulWidget {
   const AddTripPage({super.key});

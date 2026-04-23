@@ -1,12 +1,12 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/config/env.dart';
-import '../exchange/data/exchange_rates_repository.dart';
-import '../trips/presentation/trips_screen.dart';
+import 'package:taxtrip_app/core/config/env.dart';
+import 'package:taxtrip_app/features/exchange/data/exchange_rates_repository.dart';
+import 'package:taxtrip_app/features/trips/presentation/trips_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});

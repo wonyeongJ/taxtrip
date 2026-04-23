@@ -16,7 +16,7 @@ def fetch_tax_rates(
     base_currency: str,
     symbols: Iterable[str],
 ) -> dict[str, float]:
-    """  API  """
+    """관세청 API로부터 과세환율 정보를 가져옵니다."""
     from datetime import datetime
     today = datetime.now().strftime("%Y%m%d")
     

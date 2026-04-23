@@ -1,10 +1,10 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:postgrest/postgrest.dart';
 
-import '../../purchases/data/purchases_repository.dart';
-import '../../purchases/models/purchase_record.dart';
-import '../models/travel_trip.dart';
+import 'package:taxtrip_app/features/purchases/data/purchases_repository.dart';
+import 'package:taxtrip_app/features/purchases/models/purchase_record.dart';
+import 'package:taxtrip_app/features/trips/models/travel_trip.dart';
 
 class TripDetailScreen extends StatefulWidget {
   const TripDetailScreen({super.key, required this.trip});

@@ -1,6 +1,6 @@
-﻿import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../models/travel_trip.dart';
+import 'package:taxtrip_app/features/trips/models/travel_trip.dart';
 
 class TripsRepository {
   TripsRepository({SupabaseClient? client})

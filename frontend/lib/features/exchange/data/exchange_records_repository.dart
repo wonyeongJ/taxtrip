@@ -1,6 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../models/exchange_record.dart';
+import 'package:taxtrip_app/features/exchange/models/exchange_record.dart';
 
 class ExchangeRecordsRepository {
   ExchangeRecordsRepository({SupabaseClient? client})
