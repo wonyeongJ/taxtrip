@@ -27,10 +27,6 @@ class TripsScreen extends StatefulWidget {
   State<TripsScreen> createState() => _TripsScreenState();
 }
 
-// 브랜드 테마 컬러
-const _teal = Color(0xFF14B8A6);
-const _rose = Color(0xFFE11D48); // 일요일/경고용
-
 class _TripsScreenState extends State<TripsScreen> {
   final _tripsRepo = TripsRepository();
   final _purchasesRepo = PurchasesRepository();
@@ -961,8 +957,6 @@ class _UnifiedCalendar extends StatelessWidget {
             final day = _dateOnly(d);
 
             final inMonth = d.month == month.month;
-            final isWeekend =
-                d.weekday == DateTime.saturday || d.weekday == DateTime.sunday;
             final isSelected = _sameDate(day, _dateOnly(selectedDate));
             final now = DateTime.now();
             final isToday = _sameDate(
@@ -1495,7 +1489,7 @@ class _AddPurchaseGlobalSheetState extends State<_AddPurchaseGlobalSheet> {
             DropdownButtonFormField<String>(
               value: _category,
               decoration: const InputDecoration(
-                labelText: '移댄뀒怨좊━',
+                labelText: '카테고리',
                 border: OutlineInputBorder(),
               ),
               items:
@@ -1916,65 +1910,69 @@ class _TripAnalysisDashboardState extends State<_TripAnalysisDashboard> {
       (t) => t.id == _selectedTripId,
       orElse: () => sortedTrips.first,
     );
-        final tripPurchases =
-            widget.data.purchases.where((p) => p.tripId == selectedTrip.id).toList();
-        final tripExchanges =
-            widget.data.exchanges.where((e) => e.tripId == selectedTrip.id).toList();
-        final metrics = _buildMetrics(
-          trip: selectedTrip,
-          purchases: tripPurchases,
-          exchanges: tripExchanges,
-        );
+    final tripPurchases =
+        widget.data.purchases
+            .where((p) => p.tripId == selectedTrip.id)
+            .toList();
+    final tripExchanges =
+        widget.data.exchanges
+            .where((e) => e.tripId == selectedTrip.id)
+            .toList();
+    final metrics = _buildMetrics(
+      trip: selectedTrip,
+      purchases: tripPurchases,
+      exchanges: tripExchanges,
+    );
 
-        return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '여행 분석 대시보드',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '최신 여행이 기본으로 선택돼요. 필요하면 여행을 바꿔서 확인하세요.',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(color: Colors.black54),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  value: _selectedTripId,
-                  decoration: const InputDecoration(
-                    labelText: '분석 여행 선택',
-                    border: OutlineInputBorder(),
-                  ),
-                  items:
-                      sortedTrips
-                          .map(
-                            (t) => DropdownMenuItem<String>(
-                              value: t.id,
-                              child: Text(
-                                '${t.name} (${DateFormat('yyyy.MM.dd').format(t.startDate)} - ${DateFormat('yyyy.MM.dd').format(t.endDate)})',
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          )
-                          .toList(),
-                  onChanged: (v) {
-                    if (v == null) return;
-                    setState(() => _selectedTripId = v);
-                  },
-                ),
-                const SizedBox(height: 14),
-                _buildTripDashboard(context, selectedTrip, metrics),
-              ],
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '여행 분석 대시보드',
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
-          ),
-        );
+            const SizedBox(height: 6),
+            Text(
+              '최신 여행이 기본으로 선택돼요. 필요하면 여행을 바꿔서 확인하세요.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: Colors.black54),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: _selectedTripId,
+              decoration: const InputDecoration(
+                labelText: '분석 여행 선택',
+                border: OutlineInputBorder(),
+              ),
+              items:
+                  sortedTrips
+                      .map(
+                        (t) => DropdownMenuItem<String>(
+                          value: t.id,
+                          child: Text(
+                            '${t.name} (${DateFormat('yyyy.MM.dd').format(t.startDate)} - ${DateFormat('yyyy.MM.dd').format(t.endDate)})',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+              onChanged: (v) {
+                if (v == null) return;
+                setState(() => _selectedTripId = v);
+              },
+            ),
+            const SizedBox(height: 14),
+            _buildTripDashboard(context, selectedTrip, metrics),
+          ],
+        ),
+      ),
+    );
   }
 
   _TripMetrics _buildMetrics({
@@ -2261,7 +2259,10 @@ class _TripAnalysisDashboardState extends State<_TripAnalysisDashboard> {
                   context,
                   title: '환율 비교',
                   value: _avgVsNowValue(metrics.exchangeComparisons, moneyFx),
-                  secondaryValue: _avgVsNowSub(metrics.exchangeComparisons, moneyFx),
+                  secondaryValue: _avgVsNowSub(
+                    metrics.exchangeComparisons,
+                    moneyFx,
+                  ),
                   icon: Icons.trending_up_rounded,
                   colors: const [Color(0xFF4B5563), Color(0xFF1F2937)],
                 ),
