@@ -1,34 +1,44 @@
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timezone, timedelta
 from typing import Optional
 
-from supabase import Client, create_client
+from supabase import Client
 
-from app.settings import get_settings
+from app.deps import get_supabase_client
 
 
 class ExchangeRateService:
     def __init__(self):
-        self.settings = get_settings()
-        self.supabase = create_client(
-            self.settings.supabase_url, 
-            self.settings.supabase_service_role_key
-        )
+        self.supabase = get_supabase_client()
+        self._realtime_cache: dict[str, tuple[float, datetime]] = {}
+        self._tax_cache: dict[tuple[str, date], tuple[float, datetime]] = {}
+        self._cache_ttl = timedelta(minutes=5)
 
     def get_realtime_rate(self, target_currency: str) -> Optional[float]:
         """실시간 환율 조회 (KRW 기준)"""
+        currency = target_currency.upper()
+        now = datetime.now(timezone.utc)
+        
+        # Check cache
+        if currency in self._realtime_cache:
+            rate, cached_at = self._realtime_cache[currency]
+            if now - cached_at < self._cache_ttl:
+                return rate
+        
         try:
             response = self.supabase.table("realtime_exchange_rates")\
                 .select("rate")\
                 .eq("base_currency", "KRW")\
-                .eq("target_currency", target_currency.upper())\
+                .eq("target_currency", currency)\
                 .order("fetched_at", desc=True)\
                 .limit(1)\
                 .execute()
             
             if response.data and len(response.data) > 0:
-                return float(response.data[0]["rate"])
+                rate = float(response.data[0]["rate"])
+                self._realtime_cache[currency] = (rate, now)
+                return rate
             return None
         except Exception as e:
             print(f"실시간 환율 조회 오류: {e}")
@@ -36,11 +46,21 @@ class ExchangeRateService:
 
     def get_tax_rate(self, target_currency: str, target_date: date) -> Optional[float]:
         """특정 날짜의 과세환율 조회"""
+        currency = target_currency.upper()
+        cache_key = (currency, target_date)
+        now = datetime.now(timezone.utc)
+        
+        # Check cache
+        if cache_key in self._tax_cache:
+            rate, cached_at = self._tax_cache[cache_key]
+            if now - cached_at < self._cache_ttl:
+                return rate
+        
         try:
             response = self.supabase.table("tax_exchange_rates")\
                 .select("rate")\
                 .eq("base_currency", "KRW")\
-                .eq("target_currency", target_currency.upper())\
+                .eq("target_currency", currency)\
                 .lte("effective_date", target_date)\
                 .or_(f"end_date.is.null,end_date.gte.{target_date}")\
                 .order("effective_date", desc=True)\
@@ -48,7 +68,9 @@ class ExchangeRateService:
                 .execute()
             
             if response.data and len(response.data) > 0:
-                return float(response.data[0]["rate"])
+                rate = float(response.data[0]["rate"])
+                self._tax_cache[cache_key] = (rate, now)
+                return rate
             return None
         except Exception as e:
             print(f"과세환율 조회 오류: {e}")

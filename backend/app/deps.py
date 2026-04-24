@@ -3,10 +3,24 @@ from typing import Annotated, Any
 import httpx
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from supabase import Client, create_client
 
 from app.settings import Settings, get_settings
 
 _bearer = HTTPBearer(auto_error=False)
+
+# Global Supabase client singleton
+_supabase_client: Client | None = None
+
+def get_supabase_client() -> Client:
+    global _supabase_client
+    if _supabase_client is None:
+        settings = get_settings()
+        _supabase_client = create_client(
+            settings.supabase_url,
+            settings.supabase_service_role_key
+        )
+    return _supabase_client
 
 
 def get_current_user_payload(

@@ -3,11 +3,10 @@ from typing import Annotated, Optional
 from datetime import date
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from supabase import Client, create_client
+from supabase import Client
 
-from app.deps import get_current_user_id
+from app.deps import get_current_user_id, get_supabase_client
 from app.services.exchange_rate_service import exchange_rate_service
-from app.settings import get_settings
 
 router = APIRouter(prefix="/purchases", tags=["purchases"])
 
@@ -48,11 +47,6 @@ class TripDutyFreeResponse(BaseModel):
     excess_krw: float
     duty_free_limit: float
     purchases_count: int
-
-
-def get_supabase_client() -> Client:
-    settings = get_settings()
-    return create_client(settings.supabase_url, settings.supabase_service_role_key)
 
 
 @router.post("", response_model=PurchaseResponse)
